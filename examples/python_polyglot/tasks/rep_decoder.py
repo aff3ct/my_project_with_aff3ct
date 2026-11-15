@@ -335,6 +335,7 @@ class DecoderRepetitionPython(spu.Stateful_core):
         use_numba: bool = False,
         single_wave: bool = False,
         py_ver: str = "v3",
+        python_call: bool = False,
     ):
         super().__init__()
         self.K = K
@@ -358,7 +359,11 @@ class DecoderRepetitionPython(spu.Stateful_core):
         task.replicable = True
         self.create_socket_in(task, "Y_N", N, spu.float32)
         self.create_socket_out(task, "V_K", K, spu.int32)
-        if use_numba:
+        if use_numba and python_call:
+            # Baseline (not the polyglot data plane): an interpreted Python codelet (pybind11, GIL held) that calls
+            # the same nogil Numba kernel
+            self.create_codelet(task, DecoderRepetitionPython._decode_numba)
+        elif use_numba:
             self.create_codelet(task, self._kernel)
         else:
             self.create_codelet(task, DecoderRepetitionPython._decode_numpy)

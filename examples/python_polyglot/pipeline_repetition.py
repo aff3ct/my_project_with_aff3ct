@@ -94,6 +94,7 @@ def parse_args():
             "PY_V2",
             "PY_V3",
             "PY_V4",
+            "PY_V3_PYCALL",
             "PY_NUMPY",
             "PY_NUMPY_SW",
             "PY_NUMBA",
@@ -173,6 +174,10 @@ def main():
     elif args.dec_implem in ("PY_NUMPY", "PY_NUMPY_SW"):
         decoder = DecoderRepetitionPython(K, N_cw, buffered, use_numba=False, single_wave=(args.dec_implem == "PY_NUMPY_SW"))
         dec_desc = f"Python Stateful_core ({args.dec_implem})"
+    elif args.dec_implem == "PY_V3_PYCALL":
+        # baseline: the Numba v3 kernel called from an interpreted Python codelet (pybind11, GIL held)
+        decoder = DecoderRepetitionPython(K, N_cw, buffered, use_numba=True, py_ver="v3", python_call=True)
+        dec_desc = "Python Stateful_core (Numba v3 via Python call)"
     elif args.dec_implem in ("PY_V0", "PY_V1", "PY_V2", "PY_V3", "PY_V4") or args.dec_py_ver is not None:
         py_ver = args.dec_py_ver or ("v" + args.dec_implem[-1])
         decoder = DecoderRepetitionPython(K, N_cw, buffered, use_numba=True, py_ver=py_ver)
@@ -386,7 +391,10 @@ def main():
                     f"stg1_p50_ns={s1.get('p50_ns', 0.0):.2f} stg1_p75_ns={s1.get('p75_ns', 0.0):.2f} "
                     f"stg1_p90_ns={s1.get('p90_ns', 0.0):.2f} stg1_p99_ns={s1.get('p99_ns', 0.0):.2f} "
                     f"stg1_p999_ns={s1.get('p999_ns', 0.0):.2f} stg1_max_ns={s1.get('max_ns', 0.0):.2f} "
-                    f"stg2_avg_ns={s2.get('avg_ns', 0.0):.2f} stg2_p50_ns={s2.get('p50_ns', 0.0):.2f} stg2_p99_ns={s2.get('p99_ns', 0.0):.2f}"
+                    f"stg2_avg_ns={s2.get('avg_ns', 0.0):.2f} stg2_p50_ns={s2.get('p50_ns', 0.0):.2f} stg2_p99_ns={s2.get('p99_ns', 0.0):.2f} "
+                    # tails of the C++ stages (antenna, monitor): a Julia collection must not pause them (exp=gc)
+                    f"stg0_p999_ns={s0.get('p999_ns', 0.0):.2f} stg0_max_ns={s0.get('max_ns', 0.0):.2f} "
+                    f"stg2_p999_ns={s2.get('p999_ns', 0.0):.2f} stg2_max_ns={s2.get('max_ns', 0.0):.2f}"
                 )
 
         if args.sim_sequence:

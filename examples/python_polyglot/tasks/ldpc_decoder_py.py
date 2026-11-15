@@ -272,6 +272,7 @@ class DecoderLDPCPython(spu.Stateful_core):
         n_frames: int = 1,
         use_numba: bool = True,
         py_tier: str = "opt",
+        python_call: bool = False,
     ):
         super().__init__()
         self.dec_type = dec_type
@@ -325,7 +326,11 @@ class DecoderLDPCPython(spu.Stateful_core):
         self.create_socket_in(task, "Y_N", self.N_cw, in_dtype)
         self.create_socket_out(task, "V_K", self.K, out_dtype)
 
-        if self.use_numba:
+        if self.use_numba and python_call:
+            # Baseline (not the polyglot data plane): the native thread calls an interpreted Python codelet
+            # (pybind11, GIL held), which calls the same nogil Numba kernel
+            self.create_codelet(task, DecoderLDPCPython._decode_numba)
+        elif self.use_numba:
             self.create_codelet(
                 task,
                 spu.numba_codelet(self._kernel, extra_args=DecoderLDPCPython._get_numba_extra_args),

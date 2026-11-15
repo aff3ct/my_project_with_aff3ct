@@ -123,6 +123,7 @@ def parse_args():
             "OMS_PY_STD",
             "SPA_PY_OPT",
             "OMS_PY_OPT",
+            "OMS_PY_OPT_PYCALL",
             "OMS_PY_IDIOM",
             "SPA_PY_NUMBA",
             "OMS_PY_NUMBA",
@@ -188,13 +189,28 @@ def parse_args():
     p.add_argument("--sim-rt-load", type=str, default="1",
                    help="Comma-separated source loads for the RT pass, as fractions of the throughput measured in the "
                         "1st pass (e.g. 1,0.9,0.5); 1 = saturated (unpaced), <1 = stage 0 paced like a sampled source")
+    p.add_argument("--sim-mlockall", action="store_true",
+                   help="Lock every current and future page of the process in memory (mlockall) before running")
     p.add_argument("-v", "--sim-verbose", action="store_true", help="Print # Exec_stats line per SNR")
     p.add_argument("--sim-dot", type=str, default="", help="Export Graphviz .dot file")
     return p.parse_args()
 
 
+def lock_memory():
+    """mlockall(MCL_CURRENT | MCL_FUTURE): no page fault after start-up (needs RLIMIT_MEMLOCK or CAP_IPC_LOCK)."""
+    import ctypes
+    import ctypes.util
+    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+    if libc.mlockall(1 | 2) != 0:
+        print(f"# mlockall: FAILED (errno {ctypes.get_errno()}: {os.strerror(ctypes.get_errno())})", flush=True)
+    else:
+        print("# mlockall: ok", flush=True)
+
+
 def main():
     args = parse_args()
+    if args.sim_mlockall:
+        lock_memory()
     n_frames = args.inter_fra
     n_threads = max(1, args.threads)
     enable_syndrome = not args.dec_no_synd
@@ -210,6 +226,7 @@ def main():
     implem = args.dec_implem
     jl_dec = args.dec_jl
     py_mode = args.dec_py
+    py_call = False
     cpp_spec = False
     jl_src_dir = os.path.normpath(os.path.join(HERE, "..", "ldpc_5g_julia", "src"))
     default_jl_file = "ldpc_bp_opt.jl"
@@ -247,6 +264,11 @@ def main():
     elif implem.endswith("_PY_OPT"):
         py_mode = "OPT"
         base_rule = implem[:-7]
+    elif implem.endswith("_PY_OPT_PYCALL"):
+        # baseline: the same Numba kernel, called from an interpreted Python codelet (pybind11, GIL held)
+        py_mode = "OPT"
+        py_call = True
+        base_rule = implem[:-14]
     elif implem.endswith("_PY_IDIOM"):
         py_mode = "IDIOM"
         base_rule = implem[:-9]
@@ -374,8 +396,9 @@ def main():
             n_frames=n_frames,
             use_numba=(py_mode != "NUMPY"),
             py_tier=py_tier,
+            python_call=py_call,
         )
-        dec_desc = f"Python Stateful_core ({py_mode} {args.dec_type} {base_rule} {dtype_str}{simd_tag}, i={args.dec_ite})"
+        dec_desc = f"Python Stateful_core ({py_mode}{' via Python call' if py_call else ''} {args.dec_type} {base_rule} {dtype_str}{simd_tag}, i={args.dec_ite})"
     else:
         if is_i16:
             decoder = code.build_decoder_i16(
