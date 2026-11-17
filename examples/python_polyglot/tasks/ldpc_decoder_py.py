@@ -19,6 +19,16 @@ import streampu as spu
 import py_aff3ct
 
 
+def _zeros_aligned(shape, dtype, align=64):
+    """Zero array whose data start on a cache line. np.zeros only guarantees the alignment of malloc (16 bytes), and a
+    row of the `(..., W)` workspaces is one SIMD vector: when the array is misaligned, every row is split between two
+    cache lines (up to 1.4x slower decoding with AVX-512, depending on the address each replica gets)."""
+    n_bytes = int(np.prod(shape)) * np.dtype(dtype).itemsize
+    buf = np.zeros(n_bytes + align, dtype=np.uint8)
+    start = -buf.ctypes.data % align
+    return buf[start:start + n_bytes].view(dtype).reshape(shape)
+
+
 # ====================================================================================================
 # 1. PURE VECTORIZED NUMPY IMPLEMENTATION (Single-Frame and Inter-Frame `W` via 2D Array Broadcasting)
 # ====================================================================================================
@@ -398,26 +408,26 @@ class DecoderLDPCPython(spu.Stateful_core):
         W = max(1, int(W))
         self._work_W = W
         # 1D buffers (used by `naive` and `opt` Scalar)
-        self.msg_chk_to_var = np.zeros(self.n_branches, dtype=dtype)
-        self.msg_var_to_chk = np.zeros(self.n_branches, dtype=dtype)
-        self.post = np.zeros(self.N_cw, dtype=dtype)
-        self.values = np.zeros(self.max_chk_degree, dtype=np.float32)
-        self.contrib = np.zeros(self.max_chk_degree, dtype=dtype)
+        self.msg_chk_to_var = _zeros_aligned(self.n_branches, dtype)
+        self.msg_var_to_chk = _zeros_aligned(self.n_branches, dtype)
+        self.post = _zeros_aligned(self.N_cw, dtype)
+        self.values = _zeros_aligned(self.max_chk_degree, np.float32)
+        self.contrib = _zeros_aligned(self.max_chk_degree, dtype)
         # 2D `(..., W)` buffers (used by `std` Scalar/INTER and `opt` INTER)
-        self.Y_N_inter = np.zeros((self.N_cw, W), dtype=dtype)
-        self.post_inter = np.zeros((self.N_cw, W), dtype=dtype)
-        self.msg_chk_to_var_inter = np.zeros((self.n_branches, W), dtype=dtype)
-        self.msg_var_to_chk_inter = np.zeros((self.n_branches, W), dtype=dtype)
-        self.values_inter = np.zeros((self.max_chk_degree, W), dtype=np.float32)
-        self.contrib_inter = np.zeros((self.max_chk_degree, W), dtype=dtype)
-        self.sign_w = np.zeros(W, dtype=np.uint8)
-        self.min1_w = np.zeros(W, dtype=dtype)
-        self.min2_w = np.zeros(W, dtype=dtype)
-        self.cst1_w = np.zeros(W, dtype=dtype)
-        self.cst2_w = np.zeros(W, dtype=dtype)
-        self.prod_w = np.zeros(W, dtype=np.float32)
-        self.nzeros_w = np.zeros(W, dtype=np.int32)
-        self.synd_w = np.zeros(W, dtype=np.uint8)
+        self.Y_N_inter = _zeros_aligned((self.N_cw, W), dtype)
+        self.post_inter = _zeros_aligned((self.N_cw, W), dtype)
+        self.msg_chk_to_var_inter = _zeros_aligned((self.n_branches, W), dtype)
+        self.msg_var_to_chk_inter = _zeros_aligned((self.n_branches, W), dtype)
+        self.values_inter = _zeros_aligned((self.max_chk_degree, W), np.float32)
+        self.contrib_inter = _zeros_aligned((self.max_chk_degree, W), dtype)
+        self.sign_w = _zeros_aligned(W, np.uint8)
+        self.min1_w = _zeros_aligned(W, dtype)
+        self.min2_w = _zeros_aligned(W, dtype)
+        self.cst1_w = _zeros_aligned(W, dtype)
+        self.cst2_w = _zeros_aligned(W, dtype)
+        self.prod_w = _zeros_aligned(W, np.float32)
+        self.nzeros_w = _zeros_aligned(W, np.int32)
+        self.synd_w = _zeros_aligned(W, np.uint8)
         # LOC80-END PY.module
 
     # LOC80-BEGIN PY_NUMBA.module
