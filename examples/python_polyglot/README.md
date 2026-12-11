@@ -58,12 +58,22 @@ cmake .. -G"Unix Makefiles" \
          -DSPU_COMPILE_STATIC_LIB="ON" \
          -DSPU_COMPILE_SHARED_LIB="ON" \
          -DSPU_LINK_JULIA="ON" \
-         -DSPU_LINK_HWLOC="ON"   # required by --sim-pin-threads (otherwise pinning is silently a no-op)
+         -DSPU_LINK_HWLOC="ON" \
+         -DSPU_TESTS="OFF" \
+         -DSPU_BENCHMARK="OFF"
 cmake --build . -j 8
 cmake --install . --prefix ../../../aff3ct_install
 ln -sfn ../../../aff3ct_install/lib/cmake/aff3ct-* ../../../aff3ct_install/lib/cmake/aff3ct
 cd ../../..
 ```
+
+`-DSPU_LINK_HWLOC="ON"` is required by `--sim-pin-threads` (otherwise pinning is silently a no-op).
+`-DSPU_TESTS="OFF"` and `-DSPU_BENCHMARK="OFF"` skip the tests and benchmarks of StreamPU, which are not needed here
+(with hwloc, its thread pinning test does not compile on macOS).
+
+> [!NOTE]
+> **macOS with Homebrew:** if the link of `libstreampu.dylib` fails with `ld: library 'hwloc' not found`, give the
+> Homebrew library folder to the linker before Step 1: `export LIBRARY_PATH="$(brew --prefix)/lib"`.
 
 ### Step 2: Create the Python Virtual Environment and Install `pyStreamPU`
 
@@ -75,7 +85,7 @@ cd lib/pystreampu
 python3 -m venv venv-julia
 source venv-julia/bin/activate
 pip install --upgrade pip
-pip install numpy numba pybind11 scikit-build-core
+pip install numpy numba "pybind11==3.0.4" scikit-build-core setuptools_scm
 
 # Clean any previous CMake build directory to avoid cached standalone builds:
 rm -rf build
@@ -116,7 +126,7 @@ cd ..
 From `examples/python_polyglot/` (with `venv-julia` active), verify that `streampu`, Julia support (`streampu._ext.julia`), and `build/py_aff3ct*.so` load cleanly:
 
 ```bash
-python -c "import sys; sys.path.insert(0, 'build'); import streampu as spu, py_aff3ct; print('Julia enabled:', hasattr(spu._ext, 'julia')); print('All extensions loaded successfully!')"
+python -c "import sys; sys.path.insert(0, 'build'); import streampu as spu, py_aff3ct; print('Julia enabled:', spu.julia.available()); print('All extensions loaded successfully!')"
 ```
 
 ---
@@ -138,7 +148,9 @@ source ../../lib/pystreampu/venv-julia/bin/activate
 
 #### Architecture & Topologies
 The chain consists of 8 tasks:
-$$\text{Initializer}\langle\text{uint8\_t}\rangle \longrightarrow \text{Inc}_0 \longrightarrow \text{Inc}_1 \longrightarrow \text{Inc}_2 \longrightarrow \text{Inc}_3 \longrightarrow \text{Inc}_4 \longrightarrow \text{Inc}_5 \longrightarrow \text{Finalizer}\langle\text{uint8\_t}\rangle$$
+```math
+\text{Initializer}\langle\text{uint8\_t}\rangle \longrightarrow \text{Inc}_0 \longrightarrow \text{Inc}_1 \longrightarrow \text{Inc}_2 \longrightarrow \text{Inc}_3 \longrightarrow \text{Inc}_4 \longrightarrow \text{Inc}_5 \longrightarrow \text{Finalizer}\langle\text{uint8\_t}\rangle
+```
 
 Two socket topologies are supported:
 - **`App_v1` (default)**: Each incrementer executes task `increment(in -> out)` with separate input and output sockets.
@@ -209,7 +221,9 @@ python simple_chain.py --sweep -t 1 -e 50000 \
 [`pipeline_repetition.py`](pipeline_repetition.py) is the Python-orchestrated counterpart of [`examples/pipeline_julia`](../pipeline_julia/README.md). It simulates a complete **Repetition Code** $(N, K)$ BPSK AWGN communication chain and showcases a **5-step progressive optimization ladder** in both **Julia** ([`../pipeline_julia/src/rep_decoder.jl`](../pipeline_julia/src/rep_decoder.jl)) and **Python/Numba** ([`tasks/rep_decoder.py`](tasks/rep_decoder.py)).
 
 #### Architecture & Execution Modes
-$$\text{Source\_random\_fast} \longrightarrow \text{Encoder\_repetition\_sys} \longrightarrow \text{Modem\_BPSK\_fast} \longrightarrow \text{Channel\_AWGN\_LLR} \longrightarrow \text{Decoder} \longrightarrow \text{Monitor\_BFER}$$
+```math
+\text{Source\_random\_fast} \longrightarrow \text{Encoder\_repetition\_sys} \longrightarrow \text{Modem\_BPSK\_fast} \longrightarrow \text{Channel\_AWGN\_LLR} \longrightarrow \text{Decoder} \longrightarrow \text{Monitor\_BFER}
+```
 
 Two StreamPU execution runtimes are available:
 - **3-Stage Multi-Threaded `Pipeline` (default)**:
@@ -270,7 +284,9 @@ python pipeline_repetition.py -K 32 -N 128 -F 1 -t 4 -e 50 -m 2.0 -M 2.0 --dec-i
 [`pipeline_ldpc_5g.py`](pipeline_ldpc_5g.py) is the Python-orchestrated counterpart of [`examples/ldpc_5g_julia`](../ldpc_5g_julia/README.md). It implements a complete **5G NR UL-SCH Quasi-Cyclic LDPC (QC-LDPC)** rate-matched communication chain and supports a **4-axis decoder configuration matrix** across C++ (`AFF3CT`), Julia (`Stateful_Julia`), Python Numba (`Stateful_core`), and Python NumPy.
 
 #### Architecture
-$$\text{Source} \longrightarrow \text{Encoder\_LDPC\_from\_QC} \longrightarrow \text{Puncturer\_LDPC} \longrightarrow \text{Modem\_BPSK} \longrightarrow \text{Channel\_AWGN} \longrightarrow [\text{Quantizer\_i16}] \longrightarrow \text{Depuncturer} \longrightarrow \text{Decoder\_LDPC} \longrightarrow \text{Monitor\_BFER}$$
+```math
+\text{Source} \longrightarrow \text{Encoder\_LDPC\_from\_QC} \longrightarrow \text{Puncturer\_LDPC} \longrightarrow \text{Modem\_BPSK} \longrightarrow \text{Channel\_AWGN} \longrightarrow [\text{Quantizer\_i16}] \longrightarrow \text{Depuncturer} \longrightarrow \text{Decoder\_LDPC} \longrightarrow \text{Monitor\_BFER}
+```
 
 - By default, loads the 5G NR Base Graph 2 matrix `../../lib/aff3ct/conf/dec/LDPC/5G/NR_2_0_64.qc` ($N_{\text{cw}} = 3328$, $M = 2688$, $12608$ edges) punctured/rate-matched to $(N, K)$ (default $K = 512, N = 1024, R = 0.5$). You can pass any QC file via `--dec-h-path <path>`.
 

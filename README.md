@@ -46,8 +46,11 @@ You can go in this folder to see the next steps.
 > cmake .. -G"Unix Makefiles" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="-Wall -funroll-loops -march=native" \
 >           -DCMAKE_POSITION_INDEPENDENT_CODE="ON" \
 >           -DAFF3CT_COMPILE_EXE="OFF" -DAFF3CT_COMPILE_STATIC_LIB="ON" -DAFF3CT_COMPILE_SHARED_LIB="ON" \
->           -DSPU_COMPILE_STATIC_LIB="ON" -DSPU_COMPILE_SHARED_LIB="ON" -DSPU_LINK_JULIA="ON" -DSPU_LINK_HWLOC="ON"
+>           -DSPU_COMPILE_STATIC_LIB="ON" -DSPU_COMPILE_SHARED_LIB="ON" -DSPU_LINK_JULIA="ON" -DSPU_LINK_HWLOC="ON" \
+>           -DSPU_TESTS="OFF" -DSPU_BENCHMARK="OFF"
 > ```
+> On macOS with Homebrew, if the link fails with `ld: library 'hwloc' not found`, run
+> `export LIBRARY_PATH="$(brew --prefix)/lib"` first.
 > See [`examples/python_polyglot/README.md`](examples/python_polyglot/README.md) for the complete instructions to build `lib/pystreampu` (`INCLUDE_SPU_LIB=OFF`) and run the Python polyglot benchmarks.
 
 > [!warning]
