@@ -24,28 +24,17 @@ Ensure the following tools are installed and available in your `PATH`:
 - **Julia** ($\ge 1.10$, `julia` executable on `PATH`) — no external Julia packages are required (all kernels use only Julia `Base`, `Base.Cartesian`, and `Core.Intrinsics.llvmcall`)
 - **Python** ($\ge 3.10$) with `venv` support
 
-Initialize all Git submodules from the root of `my_project_with_aff3ct`, and synchronize `lib/aff3ct/lib/streampu` onto the newer `StreamPU` version shipped in `lib/pystreampu/lib/streampu`:
+Initialize all Git submodules from the root of `my_project_with_aff3ct`:
 
 ```bash
 # From the root of my_project_with_aff3ct:
 git submodule update --init --recursive
-
-# Build AFF3CT with the StreamPU of pyStreamPU (the AFF3CT submodule itself is not updated: only its
-# lib/streampu working copy is moved to the pyStreamPU commit, detached HEAD):
-./scripts/use_pystreampu_streampu.sh
 ```
-
-`git status` then shows `lib/aff3ct` as modified: this is expected, do **not** commit it. A later
-`git submodule update --recursive` restores the StreamPU commit recorded by AFF3CT: run the script again, then
-rebuild Steps 1 to 3 below.
 
 > [!IMPORTANT]
 > **Single Shared `StreamPU` ABI Rule:**
 > Because `pyStreamPU` (`streampu`) and `py_aff3ct` exchange C++ pointers (`spu::module::Module`, `spu::runtime::Sequence`, `spu::runtime::Pipeline`, `spu::runtime::Task`, `spu::runtime::Socket`) inside the same Python process, **both extensions must be compiled against the exact same `StreamPU` headers and library installed in `aff3ct_install/`** (`INCLUDE_SPU_LIB=OFF`).
-> The commands above ensure that `lib/aff3ct` builds and installs the exact `StreamPU` commit expected by `lib/pystreampu`. You can verify at any time that both point to the same commit with:
-> ```bash
-> ./scripts/use_pystreampu_streampu.sh --check
-> ```
+> This `StreamPU` is the one of the AFF3CT submodule (`lib/aff3ct/lib/streampu`), built and installed in Step 1. `pyStreamPU` is built against it in Step 2 (`INCLUDE_SPU_LIB=OFF`): its own `lib/pystreampu/lib/streampu` submodule is not compiled. After any change of `lib/aff3ct/lib/streampu`, rebuild Steps 1 to 3.
 
 ---
 

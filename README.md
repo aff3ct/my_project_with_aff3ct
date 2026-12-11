@@ -37,21 +37,7 @@ You can go in this folder to see the next steps.
 > [!note]
 > If you want to compile Julia examples (or the polyglot Python + Julia + C++
 > examples in [`examples/python_polyglot/`](examples/python_polyglot/README.md)),
-> AFF3CT must be built with the `StreamPU` version shipped in
-> `lib/pystreampu/lib/streampu`, which is newer than the one recorded in the
-> AFF3CT submodule. The AFF3CT submodule itself is **not** updated: only its
-> `lib/streampu` working copy is moved to the pyStreamPU commit:
-> ```bash
-> git submodule update --init --recursive
-> ./scripts/use_pystreampu_streampu.sh          # align lib/aff3ct/lib/streampu on lib/pystreampu/lib/streampu
-> ./scripts/use_pystreampu_streampu.sh --check  # verify (also useful before every rebuild)
-> ```
-> `git status` then shows `lib/aff3ct` as modified (new commit in its nested
-> `lib/streampu`): this is expected, do **not** commit `lib/aff3ct` for that.
-> Any later `git submodule update --recursive` restores the old StreamPU commit:
-> run the script again and rebuild AFF3CT, pyStreamPU and `py_aff3ct`.
->
-> Then explicitly link StreamPU with `libjulia` (`-DSPU_LINK_JULIA="ON"`) and
+> explicitly link StreamPU with `libjulia` (`-DSPU_LINK_JULIA="ON"`) and
 > `hwloc` (`-DSPU_LINK_HWLOC="ON"`, required by the thread pinning options:
 > without it, pinning is silently a no-op), and install the StreamPU library
 > alongside AFF3CT so that both `AFF3CT` and `pyStreamPU` share the exact same

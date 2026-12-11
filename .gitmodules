@@ -3,5 +3,5 @@
 	url = ../aff3ct.git
 [submodule "lib/pystreampu"]
 	path = lib/pystreampu
-	url = git@github.com:kouchy/pystreampu.git
+	url = ../pystreampu.git
 	branch = develop
